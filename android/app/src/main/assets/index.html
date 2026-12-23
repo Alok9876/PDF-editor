@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>PDFCraft — Unlimited PDF Text Editor</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- PDF.js for rendering & text extraction (bundled offline) -->
+  <script src="vendor/pdf.min.js"></script>
+  <!-- pdf-lib for client-side unlimited PDF modification & export (bundled offline) -->
+  <script src="vendor/pdf-lib.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header & 3-Step Workflow Stepper -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">PDF</div>
+        <div>
+          <h1>PDFCraft</h1>
+          <span class="brand-sub">Unlimited Client-Side PDF Text Editor</span>
+        </div>
+      </div>
+
+      <nav class="stepper" aria-label="Workflow steps">
+        <button class="step-pill active" id="step-btn-1" data-step="1" type="button">
+          <span class="step-num">1</span>
+          <span class="step-label">Upload PDF</span>
+        </button>
+        <span class="step-divider" aria-hidden="true"></span>
+        <button class="step-pill" id="step-btn-2" data-step="2" type="button" disabled>
+          <span class="step-num">2</span>
+          <span class="step-label">Edit PDF</span>
+        </button>
+        <span class="step-divider" aria-hidden="true"></span>
+        <button class="step-pill" id="step-btn-3" data-step="3" type="button" disabled>
+          <span class="step-num">3</span>
+          <span class="step-label">Download</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span id="file-badge" class="file-badge hidden">No file loaded</span>
+      </div>
+    </header>
+
+    <!-- STEP 1: UPLOAD PDF -->
+    <main class="view active" id="view-upload">
+      <section class="upload-hero">
+        <div class="upload-card" id="drop-zone">
+          <div class="upload-icon" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <path d="M12 18v-6"></path>
+              <path d="M9 15l3-3 3 3"></path>
+            </svg>
+          </div>
+          <h2>1. Upload Your PDF File</h2>
+          <p>Drag and drop any PDF here, or browse from your computer. Everything runs 100% locally in your browser — unlimited pages, unlimited edits, zero uploads.</p>
+
+          <div class="upload-actions">
+            <label class="btn btn-primary" for="pdf-file-input">
+              Choose PDF File
+            </label>
+            <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" hidden />
+            <button type="button" class="btn btn-secondary" id="btn-sample-pdf">
+              Try Sample PDF
+            </button>
+          </div>
+
+          <div class="feature-chips">
+            <span>Edit every text block</span>
+            <span>Find &amp; Replace all pages</span>
+            <span>Add new text</span>
+            <span>Unlimited free exports</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- STEP 2: EDIT PDF -->
+    <main class="view" id="view-edit">
+      <!-- Editor Toolbar -->
+      <div class="editor-toolbar">
+        <div class="toolbar-group">
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-prev-page" title="Previous Page">Prev</button>
+          <span class="page-indicator">
+            Page <input type="number" id="page-num-input" min="1" value="1" /> of <span id="page-count-label">1</span>
+          </span>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-next-page" title="Next Page">Next</button>
+        </div>
+
+        <div class="toolbar-group">
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-zoom-out" title="Zoom Out">-</button>
+          <span id="zoom-label" class="zoom-label">120%</span>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-zoom-in" title="Zoom In">+</button>
+        </div>
+
+        <div class="toolbar-group">
+          <button type="button" class="btn btn-sm btn-outline" id="btn-add-text-mode" title="Click anywhere on the PDF to add new text">
+            + Add Text
+          </button>
+          <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-boxes" title="Highlight all editable text regions">
+            Show All Text Boxes
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>
+        </div>
+
+        <div class="toolbar-group toolbar-right">
+          <span id="edit-count-badge" class="edit-count-badge">0 edits</span>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-go-download">
+            Next: Download PDF &rarr;
+          </button>
+        </div>
+      </div>
+
+      <div class="editor-workspace">
+        <!-- Left Sidebar: Pages & Find/Replace -->
+        <aside class="sidebar-left">
+          <div class="panel-section">
+            <h3>Find &amp; Replace</h3>
+            <div class="form-col">
+              <input type="text" id="find-input" placeholder="Find text across PDF..." />
+              <input type="text" id="replace-input" placeholder="Replace with..." />
+              <div class="btn-row">
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-find-count">Find</button>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-replace-all">Replace All</button>
+              </div>
+              <small id="find-status" class="muted-text"></small>
+            </div>
+          </div>
+
+          <div class="panel-section pages-section">
+            <h3>Pages</h3>
+            <div id="page-list" class="page-list"></div>
+          </div>
+        </aside>
+
+        <!-- Center Stage: PDF Canvas + Interactive Text Layer -->
+        <section class="canvas-stage" id="canvas-stage">
+          <div class="stage-hint" id="stage-hint">
+            Click any text on the PDF to edit it directly.
+          </div>
+          <div class="page-wrapper" id="page-wrapper">
+            <canvas id="pdf-canvas"></canvas>
+            <div id="text-overlay-layer" class="text-overlay-layer"></div>
+          </div>
+        </section>
+
+        <!-- Right Sidebar: Text Inspector -->
+        <aside class="sidebar-right">
+          <div class="panel-section" id="inspector-empty">
+            <h3>Text Inspector</h3>
+            <p class="muted-text">
+              Click any text on the PDF page to edit its content, font, size, color, or delete it.
+            </p>
+            <p class="muted-text">
+              Use <strong>Show All Text Boxes</strong> to see every detected text element on the current page.
+            </p>
+          </div>
+
+          <div class="panel-section hidden" id="inspector-panel">
+            <div class="inspector-header">
+              <h3>Edit Selected Text</h3>
+              <span id="inspector-type-badge" class="badge">Original</span>
+            </div>
+
+            <div class="form-group">
+              <label for="insp-text">Text Content</label>
+              <textarea id="insp-text" rows="3"></textarea>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="insp-font">Font</label>
+                <select id="insp-font">
+                  <option value="Helvetica">Helvetica (Sans)</option>
+                  <option value="TimesRoman">Times Roman (Serif)</option>
+                  <option value="Courier">Courier (Mono)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="insp-size">Size (pt)</label>
+                <input type="number" id="insp-size" min="4" max="144" step="0.5" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label>Style</label>
+                <div class="style-toggles">
+                  <button type="button" id="insp-bold" class="toggle-btn" title="Bold"><strong>B</strong></button>
+                  <button type="button" id="insp-italic" class="toggle-btn" title="Italic"><em>I</em></button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="insp-color">Text Color</label>
+                <input type="color" id="insp-color" value="#000000" />
+              </div>
+            </div>
+
+            <div class="form-group" id="insp-bg-group">
+              <label for="insp-bgcolor">Cover Background Color</label>
+              <div class="color-row">
+                <input type="color" id="insp-bgcolor" value="#ffffff" />
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-auto-bg">Auto Sample</button>
+              </div>
+              <small class="muted-text">Covers the original text cleanly on export.</small>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="insp-dx">Offset X (pt)</label>
+                <input type="number" id="insp-dx" step="0.5" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="insp-dy">Offset Y (pt)</label>
+                <input type="number" id="insp-dy" step="0.5" value="0" />
+              </div>
+            </div>
+
+            <div class="inspector-actions">
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-reset-item">Reset Original</button>
+              <button type="button" class="btn btn-sm btn-danger" id="btn-delete-item">Delete Text</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- STEP 3: DOWNLOAD EDITED FILE -->
+    <main class="view" id="view-download">
+      <section class="download-hero">
+        <div class="download-card">
+          <div class="download-icon" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </div>
+          <h2>3. Download Edited PDF</h2>
+          <p>Your edits are ready to be compiled directly into your PDF file.</p>
+
+          <div class="summary-grid">
+            <div class="summary-stat">
+              <span class="stat-val" id="sum-pages">0</span>
+              <span class="stat-lbl">Total Pages</span>
+            </div>
+            <div class="summary-stat">
+              <span class="stat-val" id="sum-modified">0</span>
+              <span class="stat-lbl">Texts Edited</span>
+            </div>
+            <div class="summary-stat">
+              <span class="stat-val" id="sum-deleted">0</span>
+              <span class="stat-lbl">Texts Deleted</span>
+            </div>
+            <div class="summary-stat">
+              <span class="stat-val" id="sum-added">0</span>
+              <span class="stat-lbl">Texts Added</span>
+            </div>
+          </div>
+
+          <div class="filename-row">
+            <label for="export-filename">Output Filename</label>
+            <input type="text" id="export-filename" value="edited-document.pdf" />
+          </div>
+
+          <div class="download-actions">
+            <button type="button" class="btn btn-secondary" id="btn-back-to-edit">
+              &larr; Continue Editing
+            </button>
+            <button type="button" class="btn btn-primary btn-lg" id="btn-download-pdf">
+              Download Edited PDF
+            </button>
+          </div>
+
+          <div id="download-status" class="download-status hidden"></div>
+
+          <div class="start-over-row">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-upload-another">
+              Upload Another PDF
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
